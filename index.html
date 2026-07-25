@@ -1,0 +1,573 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  
+  <!-- Meta tag per iPad / iOS Fullscreen (PWA App Mode) -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="NostalgiaBox">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <title>NostalgiaBox '99 - Dynamic Button Layout & BIOS Support</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Press Start 2P', monospace;
+      background-color: #0b0c10;
+      color: #66fcf1;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+      overflow: hidden;
+    }
+
+    /* Effetto CRT Scanlines */
+    .crt::after {
+      content: " ";
+      display: block;
+      position: absolute;
+      top: 0; left: 0; bottom: 0; right: 0;
+      background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.4) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.03), rgba(0, 255, 0, 0.01), rgba(0, 0, 255, 0.03));
+      z-index: 20;
+      background-size: 100% 4px, 6px 100%;
+      pointer-events: none;
+    }
+
+    .crt-screen {
+      box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.9), 0 0 15px rgba(102, 252, 241, 0.3);
+      border: 8px solid #1f2833;
+      border-radius: 12px;
+    }
+
+    .retro-btn {
+      background: #1f2833;
+      border: 3px solid #66fcf1;
+      color: #66fcf1;
+      box-shadow: 4px 4px 0px #000;
+      transition: all 0.05s ease;
+    }
+
+    .retro-btn:active, .retro-btn.active {
+      transform: translate(2px, 2px);
+      box-shadow: 2px 2px 0px #000;
+      background: #45a29e;
+      color: #0b0c10;
+    }
+
+    .d-btn {
+      background: #222;
+      border: 2px solid #555;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: bold;
+    }
+    .d-btn:active, .d-btn.active {
+      background: #66fcf1;
+      color: #000;
+    }
+
+    /* Scrollbar retrò personalizzata */
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0b0c10;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #45a29e;
+      border-radius: 3px;
+    }
+  </style>
+</head>
+<body id="appBody" class="h-screen w-screen flex flex-col justify-between p-2 md:p-4 select-none bg-slate-950">
+
+  <!-- Bar In alto dell'OS -->
+  <header class="flex justify-between items-center bg-slate-900 border-2 border-teal-500 p-2 text-xs rounded-lg shadow-lg z-30">
+    <div class="flex items-center space-x-2">
+      <span class="inline-block w-3 h-3 bg-red-500 rounded-full animate-ping"></span>
+      <span class="text-teal-300 font-bold tracking-widest text-[10px] md:text-xs">NOSTALGIABOX v3.0 (DYNAMIC PAD)</span>
+    </div>
+    <div class="flex items-center space-x-2 text-[10px] md:text-xs">
+      <button id="fullscreenBtn" onclick="toggleFullScreen()" class="px-2 py-1 bg-amber-900 text-amber-200 border border-amber-400 rounded">
+        FULLSCREEN ⛶
+      </button>
+      <button id="crtToggle" class="px-2 py-1 bg-purple-900 text-purple-200 border border-purple-400 rounded">CRT: ON</button>
+      <span id="systemClock" class="text-yellow-400">12:00</span>
+    </div>
+  </header>
+
+  <!-- Frame Monitor CRT / Emulatore -->
+  <main class="flex-1 flex justify-center items-center my-2 relative overflow-hidden">
+    <div id="crtContainer" class="crt crt-screen relative w-full h-full max-w-5xl bg-black flex flex-col items-center justify-center p-1 rounded-2xl overflow-hidden">
+      
+      <!-- OS Menu Seleziona Console & Carica ROM/BIOS -->
+      <div id="menuView" class="w-full h-full flex flex-col items-center justify-between p-2 md:p-4 z-10 text-center overflow-y-auto">
+        <div>
+          <h1 class="text-base md:text-2xl font-black text-amber-400 tracking-wider mb-1 drop-shadow-[0_3px_0_rgba(255,0,0,0.8)]">
+            NOSTALGIABOX OS '99
+          </h1>
+          <p class="text-[8px] md:text-xs text-teal-400 tracking-widest animate-pulse">
+            [ SELEZIONA CONSOLE, CARICA BIOS E ROM ]
+          </p>
+        </div>
+
+        <!-- Griglia Selezione Console (12 Sistemi) -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 w-full max-w-4xl my-auto py-1">
+          
+          <!-- PS1 -->
+          <button onclick="selectSystem('psx')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">🎮</span>
+            <span class="text-[10px] text-amber-300">PLAYSTATION 1</span>
+            <span class="text-[7px] text-gray-400">Tasti: △ ◯ □ ✕</span>
+          </button>
+
+          <!-- N64 -->
+          <button onclick="selectSystem('n64')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">💎</span>
+            <span class="text-[10px] text-amber-300">NINTENDO 64</span>
+            <span class="text-[7px] text-gray-400">Tasti: A B Z C-Up</span>
+          </button>
+
+          <!-- NES -->
+          <button onclick="selectSystem('nes')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">🕹️</span>
+            <span class="text-[10px] text-amber-300">NINTENDO NES</span>
+            <span class="text-[7px] text-gray-400">Tasti: A B + Turbo</span>
+          </button>
+
+          <!-- SNES -->
+          <button onclick="selectSystem('snes')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">📼</span>
+            <span class="text-[10px] text-amber-300">SUPER NES</span>
+            <span class="text-[7px] text-gray-400">Tasti: Y X B A</span>
+          </button>
+
+          <!-- GB / GBC -->
+          <button onclick="selectSystem('gb')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">📟</span>
+            <span class="text-[10px] text-amber-300">GAME BOY / GBC</span>
+            <span class="text-[7px] text-gray-400">Tasti: B A</span>
+          </button>
+
+          <!-- GBA -->
+          <button onclick="selectSystem('gba')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">👾</span>
+            <span class="text-[10px] text-amber-300">GAME BOY ADVANCE</span>
+            <span class="text-[7px] text-gray-400">Tasti: L R B A</span>
+          </button>
+
+          <!-- NDS -->
+          <button onclick="selectSystem('nds')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">📱</span>
+            <span class="text-[10px] text-amber-300">NINTENDO DS</span>
+            <span class="text-[7px] text-gray-400">Tasti: Y X B A</span>
+          </button>
+
+          <!-- SEGA GENESIS -->
+          <button onclick="selectSystem('sega')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">⚡</span>
+            <span class="text-[10px] text-amber-300">SEGA GENESIS</span>
+            <span class="text-[7px] text-gray-400">Tasti: X Y A B</span>
+          </button>
+
+          <!-- SEGA MASTER SYSTEM -->
+          <button onclick="selectSystem('segaMS')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">🕹️</span>
+            <span class="text-[10px] text-amber-300">MASTER SYSTEM</span>
+            <span class="text-[7px] text-gray-400">Tasti: 1 2</span>
+          </button>
+
+          <!-- ATARI 2600 -->
+          <button onclick="selectSystem('a2600')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">🕹️</span>
+            <span class="text-[10px] text-amber-300">ATARI 2600</span>
+            <span class="text-[7px] text-gray-400">Tasti: FIRE</span>
+          </button>
+
+          <!-- ARCADE MAME -->
+          <button onclick="selectSystem('mame')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">🎯</span>
+            <span class="text-[10px] text-amber-300">ARCADE MAME</span>
+            <span class="text-[7px] text-gray-400">Tasti: C1 C2 C3 C4</span>
+          </button>
+
+          <!-- ARCADES BUILT-IN -->
+          <button onclick="selectSystem('arcade')" class="system-card retro-btn p-2 rounded flex flex-col items-center justify-center gap-1 hover:border-amber-400">
+            <span class="text-lg">🚀</span>
+            <span class="text-[10px] text-amber-300">ARCADE '99</span>
+            <span class="text-[7px] text-gray-400">Giochi Veloci JS</span>
+          </button>
+
+        </div>
+
+        <!-- Sezione Upload ROM & BIOS -->
+        <div class="w-full max-w-3xl bg-slate-900 border border-teal-500 rounded-lg p-2 md:p-3 my-1 text-left flex flex-col gap-2">
+          
+          <div class="text-[9px] md:text-[10px] text-amber-300 font-bold flex justify-between items-center">
+            <span>MEDIA LOADER & BIOS CONTROL:</span>
+            <span id="currentCoreDisplay" class="text-teal-400">SISTEMA: PS1</span>
+          </div>
+
+          <!-- Input File ROM -->
+          <div class="flex flex-col md:flex-row gap-2 items-center justify-between bg-slate-950 p-2 rounded border border-slate-800">
+            <input type="file" id="romFileInput" class="hidden" onchange="handleRomFileSelect(event)">
+            <button onclick="document.getElementById('romFileInput').click()" class="retro-btn text-[9px] px-3 py-1.5 w-full md:w-auto text-center">
+              📂 1. CARICA ROM (.bin/.iso/.nes)
+            </button>
+            <span id="romNameDisplay" class="text-[8px] text-gray-400 truncate max-w-[180px]">Nessuna ROM</span>
+          </div>
+
+          <!-- Input File BIOS (Opzionale/Avanzato) -->
+          <div class="flex flex-col md:flex-row gap-2 items-center justify-between bg-slate-950 p-2 rounded border border-slate-800">
+            <input type="file" id="biosFileInput" class="hidden" onchange="handleBiosFileSelect(event)">
+            <button onclick="document.getElementById('biosFileInput').click()" class="retro-btn text-[9px] px-3 py-1.5 w-full md:w-auto text-center border-purple-400 text-purple-300">
+              💾 2. CARICA BIOS REAL (.bin/.rom)
+            </button>
+            <span id="biosNameDisplay" class="text-[8px] text-purple-400 truncate max-w-[180px]">BIOS: Auto/HLE Standard</span>
+            <button onclick="clearBios()" id="clearBiosBtn" class="hidden text-[7px] text-red-400 underline">Rimuovi</button>
+          </div>
+
+          <!-- Start Button -->
+          <div class="flex flex-col md:flex-row gap-2 items-center justify-between pt-1">
+            <div class="flex gap-1">
+              <button onclick="loadDemoRom('nes')" class="text-[7px] bg-slate-800 border border-teal-700 px-2 py-1 rounded text-teal-300 hover:bg-slate-700">NES Demo</button>
+              <button onclick="loadDemoRom('gba')" class="text-[7px] bg-slate-800 border border-teal-700 px-2 py-1 rounded text-teal-300 hover:bg-slate-700">GBA Demo</button>
+            </div>
+            <button onclick="startEmulator()" id="startEmuBtn" class="retro-btn text-[10px] px-5 py-2 bg-emerald-800 text-emerald-200 border-emerald-400 w-full md:w-auto">
+              ▶ AVVIA EMULATORE
+            </button>
+          </div>
+
+        </div>
+
+        <!-- Footer Info -->
+        <div class="text-[7px] md:text-[8px] text-teal-600">
+          NOSTALGIABOX ENGINE • REAL BIOS BOOT SUPPORT • IPAD READY
+        </div>
+      </div>
+
+      <!-- Container dell'Emulatore (EmulatorJS Container) -->
+      <div id="emulatorContainer" class="hidden w-full h-full relative z-10 flex flex-col bg-black">
+        <div class="w-full flex justify-between items-center px-3 py-1 bg-slate-900 text-[9px] border-b border-teal-800">
+          <span id="emulatorStatus" class="text-amber-400">NOSTALGIABOX: BOOT ATTIVO</span>
+          <div class="flex items-center gap-2">
+            <button onclick="toggleFullScreen()" class="text-amber-300 underline font-bold">FULLSCREEN ⛶</button>
+            <button onclick="exitEmulator()" class="text-red-400 underline font-bold">TORNA AL MENU [ESC]</button>
+          </div>
+        </div>
+        <div id="gameTarget" class="flex-1 w-full h-full flex items-center justify-center overflow-hidden">
+          <!-- Qui viene iniettato l'emulatore -->
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Virtual Gamepad Touch Screen Per iPad -->
+  <footer class="bg-slate-900 border-2 border-teal-600 rounded-xl p-2 md:p-3 flex justify-between items-center z-30 max-w-5xl mx-auto w-full gap-2">
+    
+    <!-- Left D-Pad -->
+    <div class="relative w-28 h-28 md:w-32 md:h-32 flex-shrink-0">
+      <div class="absolute inset-0 grid grid-cols-3 grid-rows-3 gap-1 p-1 bg-slate-800 rounded-full border-2 border-slate-700 shadow-inner">
+        <div></div>
+        <button id="btnUp" class="d-btn rounded-t-lg text-sm">▲</button>
+        <div></div>
+        <button id="btnLeft" class="d-btn rounded-l-lg text-sm">◀</button>
+        <div class="bg-slate-900 rounded-full border border-slate-700"></div>
+        <button id="btnRight" class="d-btn rounded-r-lg text-sm">▶</button>
+        <div></div>
+        <button id="btnDown" class="d-btn rounded-b-lg text-sm">▼</button>
+        <div></div>
+      </div>
+    </div>
+
+    <!-- Center Utility Buttons -->
+    <div class="flex flex-col gap-2 items-center">
+      <div class="flex gap-2">
+        <button id="btnSelect" class="retro-btn text-[8px] px-2 py-1 rounded bg-gray-800 text-gray-300">SELECT</button>
+        <button id="btnStart" class="retro-btn text-[8px] px-2 py-1 rounded bg-gray-800 text-yellow-400">START</button>
+      </div>
+      <span id="layoutInfo" class="text-[7px] text-teal-400 tracking-tighter hidden md:inline">LAYOUT: PLAYSTATION 1</span>
+    </div>
+
+    <!-- Right Action Buttons (Dinamici in base alla Console) -->
+    <div id="actionButtons" class="grid grid-cols-2 gap-2 flex-shrink-0">
+      <!-- Generato dinamicamente da JavaScript -->
+    </div>
+
+  </footer>
+
+  <script>
+    // --- FUNZIONE FULLSCREEN ---
+    function toggleFullScreen() {
+      const doc = window.document;
+      const docEl = doc.documentElement;
+
+      const requestFullScreen = docEl.requestFullscreen || docEl.mozRequestFullScreen || docEl.webkitRequestFullScreen || docEl.msRequestFullscreen;
+      const cancelFullScreen = doc.exitFullscreen || doc.mozCancelFullScreen || doc.webkitExitFullscreen || doc.msExitFullscreen;
+
+      if (!doc.fullscreenElement && !doc.mozFullScreenElement && !doc.webkitFullscreenElement && !doc.msFullscreenElement) {
+        if (requestFullScreen) {
+          requestFullScreen.call(docEl);
+        } else {
+          alert("Per il vero Fullscreen senza barre su iPad: salva l'app con 'Aggiungi alla schermata Home' da Safari!");
+        }
+      } else {
+        if (cancelFullScreen) {
+          cancelFullScreen.call(doc);
+        }
+      }
+    }
+
+    // --- MAPPA CONTROLLI TOUCH SPECIFICI PER CONSOLE ---
+    const layoutMap = {
+      'psx': [
+        { id: 'btnY', label: '△', color: 'bg-emerald-600 border-emerald-800 text-emerald-100' },
+        { id: 'btnX', label: '◯', color: 'bg-red-600 border-red-800 text-red-100' },
+        { id: 'btnB', label: '□', color: 'bg-pink-600 border-pink-800 text-pink-100' },
+        { id: 'btnA', label: '✕', color: 'bg-blue-600 border-blue-800 text-blue-100' }
+      ],
+      'snes': [
+        { id: 'btnY', label: 'Y', color: 'bg-green-600 border-green-800 text-white' },
+        { id: 'btnX', label: 'X', color: 'bg-blue-600 border-blue-800 text-white' },
+        { id: 'btnB', label: 'B', color: 'bg-amber-500 border-amber-700 text-black' },
+        { id: 'btnA', label: 'A', color: 'bg-red-600 border-red-800 text-white' }
+      ],
+      'nes': [
+        { id: 'btnY', label: 'TB', color: 'bg-slate-700 border-slate-600 text-gray-300' },
+        { id: 'btnX', label: 'TA', color: 'bg-slate-700 border-slate-600 text-gray-300' },
+        { id: 'btnB', label: 'B', color: 'bg-red-600 border-red-800 text-white' },
+        { id: 'btnA', label: 'A', color: 'bg-red-600 border-red-800 text-white' }
+      ],
+      'gb': [
+        { id: 'btnY', label: '-', color: 'bg-slate-800 border-slate-700 text-slate-600 opacity-30' },
+        { id: 'btnX', label: '-', color: 'bg-slate-800 border-slate-700 text-slate-600 opacity-30' },
+        { id: 'btnB', label: 'B', color: 'bg-amber-600 border-amber-800 text-white' },
+        { id: 'btnA', label: 'A', color: 'bg-amber-600 border-amber-800 text-white' }
+      ],
+      'gba': [
+        { id: 'btnY', label: 'L', color: 'bg-slate-700 border-slate-500 text-white' },
+        { id: 'btnX', label: 'R', color: 'bg-slate-700 border-slate-500 text-white' },
+        { id: 'btnB', label: 'B', color: 'bg-purple-600 border-purple-800 text-white' },
+        { id: 'btnA', label: 'A', color: 'bg-purple-600 border-purple-800 text-white' }
+      ],
+      'n64': [
+        { id: 'btnY', label: 'Z', color: 'bg-slate-600 border-slate-800 text-white' },
+        { id: 'btnX', label: 'C-U', color: 'bg-yellow-500 border-yellow-700 text-black' },
+        { id: 'btnB', label: 'B', color: 'bg-emerald-600 border-emerald-800 text-white' },
+        { id: 'btnA', label: 'A', color: 'bg-blue-600 border-blue-800 text-white' }
+      ],
+      'nds': [
+        { id: 'btnY', label: 'Y', color: 'bg-slate-600 border-slate-800 text-white' },
+        { id: 'btnX', label: 'X', color: 'bg-slate-600 border-slate-800 text-white' },
+        { id: 'btnB', label: 'B', color: 'bg-slate-600 border-slate-800 text-white' },
+        { id: 'btnA', label: 'A', color: 'bg-slate-600 border-slate-800 text-white' }
+      ],
+      'sega': [
+        { id: 'btnY', label: 'X', color: 'bg-gray-700 border-gray-900 text-white' },
+        { id: 'btnX', label: 'Y', color: 'bg-gray-700 border-gray-900 text-white' },
+        { id: 'btnB', label: 'A', color: 'bg-red-700 border-red-900 text-white' },
+        { id: 'btnA', label: 'B', color: 'bg-yellow-600 border-yellow-800 text-white' }
+      ],
+      'segaMS': [
+        { id: 'btnY', label: '-', color: 'bg-slate-800 border-slate-700 text-slate-600 opacity-30' },
+        { id: 'btnX', label: '-', color: 'bg-slate-800 border-slate-700 text-slate-600 opacity-30' },
+        { id: 'btnB', label: '1', color: 'bg-red-600 border-red-800 text-white' },
+        { id: 'btnA', label: '2', color: 'bg-blue-600 border-blue-800 text-white' }
+      ],
+      'a2600': [
+        { id: 'btnY', label: '-', color: 'bg-slate-800 border-slate-700 text-slate-600 opacity-30' },
+        { id: 'btnX', label: '-', color: 'bg-slate-800 border-slate-700 text-slate-600 opacity-30' },
+        { id: 'btnB', label: 'FIRE', color: 'bg-orange-600 border-orange-800 text-white' },
+        { id: 'btnA', label: 'FIRE', color: 'bg-orange-600 border-orange-800 text-white' }
+      ],
+      'mame': [
+        { id: 'btnY', label: 'C3', color: 'bg-blue-600 border-blue-800 text-white' },
+        { id: 'btnX', label: 'C4', color: 'bg-yellow-600 border-yellow-800 text-white' },
+        { id: 'btnB', label: 'C1', color: 'bg-red-600 border-red-800 text-white' },
+        { id: 'btnA', label: 'C2', color: 'bg-green-600 border-green-800 text-white' }
+      ],
+      'arcade': [
+        { id: 'btnY', label: 'Y', color: 'bg-green-600 border-green-800 text-white' },
+        { id: 'btnX', label: 'X', color: 'bg-blue-600 border-blue-800 text-white' },
+        { id: 'btnB', label: 'B', color: 'bg-red-600 border-red-800 text-white' },
+        { id: 'btnA', label: 'A', color: 'bg-amber-500 border-amber-700 text-black' }
+      ]
+    };
+
+    // --- SCRIPT STATO & GESTIONE ROM + BIOS ---
+    let selectedSystem = 'psx';
+    let loadedRomFile = null;
+    let loadedRomUrl = null;
+    let loadedBiosFile = null;
+    let loadedBiosUrl = null;
+
+    const systemCoreMap = {
+      'psx': { name: 'PlayStation 1', core: 'psx' },
+      'n64': { name: 'Nintendo 64', core: 'n64' },
+      'nes': { name: 'Nintendo NES', core: 'nes' },
+      'snes': { name: 'Super Nintendo', core: 'snes' },
+      'gb': { name: 'Game Boy / GBC', core: 'gb' },
+      'gba': { name: 'Game Boy Advance', core: 'gba' },
+      'nds': { name: 'Nintendo DS', core: 'nds' },
+      'sega': { name: 'Sega Genesis', core: 'segaMD' },
+      'segaMS': { name: 'Sega Master System', core: 'segaMS' },
+      'a2600': { name: 'Atari 2600', core: 'a2600' },
+      'mame': { name: 'Arcade MAME', core: 'arcade' },
+      'arcade': { name: 'Arcade Built-in', core: 'builtin' }
+    };
+
+    function renderGamepad(systemKey) {
+      const container = document.getElementById('actionButtons');
+      if (!container) return;
+
+      const layout = layoutMap[systemKey] || layoutMap['snes'];
+
+      container.innerHTML = layout.map(btn => `
+        <button id="${btn.id}" class="w-10 h-10 md:w-12 md:h-12 border-2 rounded-full font-bold text-xs flex items-center justify-center transition-transform active:scale-90 shadow-md ${btn.color}">
+          ${btn.label}
+        </button>
+      `).join('');
+
+      // Aggiorna l'indicatore testuale
+      document.getElementById('layoutInfo').innerText = `LAYOUT: ${systemCoreMap[systemKey].name.toUpperCase()}`;
+
+      // Riassocia i listener touch
+      ['btnA', 'btnB', 'btnX', 'btnY'].forEach(id => bindGamepadButton(id));
+    }
+
+    function selectSystem(systemKey) {
+      selectedSystem = systemKey;
+      document.querySelectorAll('.system-card').forEach(card => card.classList.remove('border-amber-400', 'bg-slate-800'));
+      document.getElementById('currentCoreDisplay').innerText = `SISTEMA: ${systemCoreMap[systemKey].name}`;
+      
+      // Rigenera i tasti touch in base alla console scelta!
+      renderGamepad(systemKey);
+    }
+
+    // Caricamento ROM
+    function handleRomFileSelect(event) {
+      const file = event.target.files[0];
+      if (file) {
+        loadedRomFile = file;
+        loadedRomUrl = URL.createObjectURL(file);
+        document.getElementById('romNameDisplay').innerText = file.name;
+      }
+    }
+
+    // Caricamento BIOS
+    function handleBiosFileSelect(event) {
+      const file = event.target.files[0];
+      if (file) {
+        loadedBiosFile = file;
+        loadedBiosUrl = URL.createObjectURL(file);
+        document.getElementById('biosNameDisplay').innerText = `BIOS: ${file.name}`;
+        document.getElementById('clearBiosBtn').classList.remove('hidden');
+      }
+    }
+
+    function clearBios() {
+      loadedBiosFile = null;
+      loadedBiosUrl = null;
+      document.getElementById('biosNameDisplay').innerText = "BIOS: Auto/HLE Standard";
+      document.getElementById('clearBiosBtn').classList.add('hidden');
+      document.getElementById('biosFileInput').value = "";
+    }
+
+    function loadDemoRom(type) {
+      if (type === 'nes') {
+        selectSystem('nes');
+        loadedRomUrl = 'https://raw.githubusercontent.com/bfirsh/jsnes/master/roms/lj65.nes';
+        document.getElementById('romNameDisplay').innerText = "LJ65 (Tetris Clone .nes)";
+      } else if (type === 'gba') {
+        selectSystem('gba');
+        loadedRomUrl = 'https://raw.githubusercontent.com/vwic/gba-tests/master/roms/hello.gba';
+        document.getElementById('romNameDisplay').innerText = "GBA Homebrew Demo";
+      }
+    }
+
+    function startEmulator() {
+      if (!loadedRomUrl && selectedSystem !== 'arcade') {
+        alert("Seleziona una ROM dal tuo iPad oppure usa una delle Demo!");
+        return;
+      }
+
+      document.getElementById('menuView').classList.add('hidden');
+      document.getElementById('emulatorContainer').classList.remove('hidden');
+
+      const target = document.getElementById('gameTarget');
+      target.innerHTML = '';
+
+      if (selectedSystem === 'arcade') {
+        target.innerHTML = `<div class="text-teal-300 text-xs p-4 text-center">Inizia una partita usando i pulsanti del menu Arcade!</div>`;
+        return;
+      }
+
+      // Inizializzazione EmulatorJS con BIOS
+      window.EJS_player = '#gameTarget';
+      window.EJS_core = systemCoreMap[selectedSystem].core;
+      window.EJS_gameUrl = loadedRomUrl;
+      
+      // Iniezione BIOS se caricato dall'utente
+      if (loadedBiosUrl) {
+        window.EJS_biosUrl = loadedBiosUrl;
+      } else {
+        delete window.EJS_biosUrl;
+      }
+
+      window.EJS_pathtodata = 'https://cdn.emulatorjs.org/stable/data/';
+      window.EJS_startOnLoaded = true;
+      window.EJS_language = 'it';
+
+      const script = document.createElement('script');
+      script.src = 'https://cdn.emulatorjs.org/stable/data/loader.js';
+      target.appendChild(script);
+    }
+
+    function exitEmulator() {
+      document.getElementById('emulatorContainer').classList.add('hidden');
+      document.getElementById('menuView').classList.remove('hidden');
+      document.getElementById('gameTarget').innerHTML = '';
+    }
+
+    // Toggle CRT & Clock
+    document.getElementById('crtToggle').addEventListener('click', () => {
+      const crtContainer = document.getElementById('crtContainer');
+      crtContainer.classList.toggle('crt');
+      document.getElementById('crtToggle').innerText = `CRT: ${crtContainer.classList.contains('crt') ? 'ON' : 'OFF'}`;
+    });
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById('systemClock').innerText = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    }
+    setInterval(updateClock, 1000);
+    updateClock();
+
+    // Mapping Touch per iPad Gamepad
+    function bindGamepadButton(id) {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+
+      const press = (e) => { e.preventDefault(); btn.classList.add('active'); };
+      const release = (e) => { e.preventDefault(); btn.classList.remove('active'); };
+
+      btn.addEventListener('touchstart', press);
+      btn.addEventListener('touchend', release);
+      btn.addEventListener('mousedown', press);
+      btn.addEventListener('mouseup', release);
+      btn.addEventListener('mouseleave', release);
+    }
+
+    // Inizializzazione controlli D-Pad + Seleziona PS1 come default
+    ['btnUp','btnDown','btnLeft','btnRight','btnSelect','btnStart'].forEach(b => bindGamepadButton(b));
+    selectSystem('psx');
+  </script>
+</body>
+</html>
+
